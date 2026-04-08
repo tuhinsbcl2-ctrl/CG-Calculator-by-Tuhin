@@ -253,8 +253,7 @@ class BulkUploadTab(ttk.Frame):
             is_even = (idx % 2 == 0)
             is_loss = r.capital_gain < 0
 
-            tags = ["even" if is_even else "odd",
-                    "loss" if is_loss else "gain"]
+            tags = ["even" if is_even else "odd", "loss" if is_loss else "gain"]
 
             self._tree.insert(
                 "", "end",

@@ -152,13 +152,14 @@ class SummaryTab(ttk.Frame):
             if is_total:
                 self._total_tax_label = lbl
 
+        final_row = row_i + 1  # row after the last tax metric row
         ttk.Label(
             tax_frame,
             text="* Tax is estimated. Consult a tax professional for filing.",
             font=("Segoe UI", 8, "italic"),
             foreground="#888888",
             wraplength=320,
-        ).grid(row=row_i + 1, column=0, columnspan=2, sticky="w", pady=(8, 0))
+        ).grid(row=final_row, column=0, columnspan=2, sticky="w", pady=(8, 0))
 
         tax_frame.columnconfigure(0, weight=1)
 

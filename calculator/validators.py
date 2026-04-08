@@ -124,7 +124,7 @@ def validate_expense(value: Union[str, float, int, None]) -> Tuple[float, str]:
     result, err = validate_positive_number(value, "Expenses")
     if err:
         return 0.0, err
-    return result, ""  # type: ignore[return-value]
+    return result if result is not None else 0.0, ""
 
 
 def validate_asset_type(value: str) -> Tuple[str, str]:
