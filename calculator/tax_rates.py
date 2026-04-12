@@ -170,6 +170,14 @@ def calculate_tax(
             *apply_surcharge* is True.  Pass the capital-gain amount as a
             conservative lower-bound approximation if actual total income is
             unknown.
+
+            **Important limitation:** Accurate surcharge requires the user's
+            *total* annual income from all sources (salary, business, other
+            gains, etc.), which this app does not collect.  When
+            ``total_income`` is not provided, the function falls back to using
+            ``ltcg + stcg`` as a proxy — this will *underestimate* the
+            surcharge if the user has other income.  Consult a CA for the
+            precise figure.
         apply_surcharge: If True, compute and add surcharge on top of base tax.
 
     Returns:

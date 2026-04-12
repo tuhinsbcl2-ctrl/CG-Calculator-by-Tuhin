@@ -194,8 +194,9 @@ class SummaryTab(ttk.Frame):
 
         # --- Tax calculation ---
         fy = self._fy_var.get()
-        # asset_type from selector is available for future use; tax is currently
-        # calculated per-type (equity and other) separately.
+        # TODO: expose a surcharge toggle in the UI that passes total_income
+        # and apply_surcharge=True to calculate_tax() once the income-slab
+        # input field is added (see tax_rates.py for the existing API).
 
         # For simplicity, calculate tax separately for equity and other gains
         # then combine. This handles mixed portfolios correctly.

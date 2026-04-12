@@ -35,8 +35,9 @@ class TestMonthsBetween:
     def test_same_month(self):
         assert _months_between(date(2024, 3, 1), date(2024, 3, 31)) == 0
 
-    def test_one_month_exact(self):
-        assert _months_between(date(2024, 1, 31), date(2024, 2, 28)) == 0  # Feb 28 < Jan 31
+    def test_february_end_day_before_start_day(self):
+        # Buy 31-Jan-2024, Sell 28-Feb-2024: Feb 28 < Jan 31 → 0 months
+        assert _months_between(date(2024, 1, 31), date(2024, 2, 28)) == 0
 
     def test_cross_year(self):
         assert _months_between(date(2021, 6, 15), date(2023, 6, 15)) == 24
