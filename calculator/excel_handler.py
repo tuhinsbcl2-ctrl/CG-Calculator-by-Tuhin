@@ -1,24 +1,30 @@
 """
 excel_handler.py
 ----------------
-Handles reading .xlsx files exported from various Indian trading platforms
-(Groww, Zerodha, 5Paisa, Angel One, Upstox, Paytm Money, HDFC Securities,
-Dhan, M Stock, etc.) using dynamic column detection and normalisation.
+Handles reading .xlsx and .csv files exported from various Indian trading
+platforms (Groww, Zerodha, 5Paisa, Angel One, Upstox, Paytm Money, HDFC
+Securities, Dhan, M Stock, etc.) using dynamic column detection and
+normalisation.
 
 Also provides functions to export results to .xlsx.
 """
 
+import csv
 import os
-from datetime import date, datetime
 from typing import Any, Dict, List, Optional, Tuple
 
 import openpyxl
 from openpyxl import Workbook
-from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
 from calculator.engine import GainResult, aggregate_results
-from calculator.validators import parse_date, validate_positive_number, validate_expense, validate_asset_type
+from calculator.validators import (
+    parse_date,
+    validate_asset_type,
+    validate_expense,
+    validate_positive_number,
+)
 
 # ---------------------------------------------------------------------------
 # Column name keyword maps for fuzzy detection
@@ -55,7 +61,7 @@ _COLUMN_KEYWORDS: Dict[str, List[str]] = {
     ],
     "expenses": [
         "expenses", "charges", "brokerage", "transaction charges",
-        "stt", "fees", "commission", "expense", "cost",
+        "stt", "fees", "commission", "expense",
     ],
 }
 
@@ -234,9 +240,125 @@ def read_excel(file_path: str) -> Tuple[List[GainResult], List[Dict[str, Any]]]:
     return results, errors
 
 
-# ---------------------------------------------------------------------------
-# Export helpers
-# ---------------------------------------------------------------------------
+def read_csv(file_path: str) -> Tuple[List[GainResult], List[Dict[str, Any]]]:
+    """Read a CSV file and compute capital gains for each valid row.
+
+    Produces the same (results, errors) structure as :func:`read_excel` so
+    that callers can treat both formats identically.
+
+    Args:
+        file_path: Absolute path to the .csv file.
+
+    Returns:
+        (results, errors)
+            results — list of GainResult objects for valid rows.
+            errors  — list of dicts {row, message} for skipped rows.
+
+    Raises:
+        FileNotFoundError: If file does not exist.
+        ValueError: If required columns cannot be detected.
+    """
+    if not os.path.exists(file_path):
+        raise FileNotFoundError(f"File not found: {file_path}")
+
+    with open(file_path, newline="", encoding="utf-8-sig") as fh:
+        reader = csv.reader(fh)
+        rows = list(reader)
+
+    if not rows:
+        raise ValueError("CSV file is empty.")
+
+    # Find the first non-empty row as the header
+    header_row_idx = 0
+    for i, row in enumerate(rows):
+        non_empty = [v.strip() for v in row if v.strip()]
+        if len(non_empty) >= 2:
+            header_row_idx = i
+            break
+
+    raw_headers = rows[header_row_idx]
+    headers = [h.lower().strip() for h in raw_headers]
+
+    col_map = detect_columns(headers)
+
+    required = ["buy_date", "sell_date", "buy_value", "sell_value"]
+    missing = [c for c in required if col_map[c] is None]
+    if missing:
+        raise ValueError(
+            f"Could not detect required columns: {', '.join(missing)}.\n"
+            f"Detected headers: {[h for h in headers if h]}.\n"
+            "Please check that your file has columns for Buy Date, Sell Date, "
+            "Buy Value, and Sell Value."
+        )
+
+    results: List[GainResult] = []
+    errors: List[Dict[str, Any]] = []
+
+    for row_idx, row in enumerate(rows[header_row_idx + 1:], start=header_row_idx + 2):
+        # Skip completely empty rows
+        if all(v.strip() == "" for v in row):
+            continue
+
+        # Pad short rows with empty strings to avoid index errors
+        while len(row) <= max(v for v in col_map.values() if v is not None):
+            row.append("")
+
+        def cell_val(canonical: str) -> Any:
+            idx = col_map.get(canonical)
+            if idx is None:
+                return None
+            val = row[idx].strip() if idx < len(row) else None
+            return val if val else None
+
+        try:
+            raw_buy_date = cell_val("buy_date")
+            raw_sell_date = cell_val("sell_date")
+
+            buy_date, buy_err = parse_date(raw_buy_date)
+            if buy_err:
+                raise ValueError(f"Buy date — {buy_err}")
+
+            sell_date, sell_err = parse_date(raw_sell_date)
+            if sell_err:
+                raise ValueError(f"Sell date — {sell_err}")
+
+            if sell_date < buy_date:
+                raise ValueError("Sell date is before buy date.")
+
+            buy_val_raw = cell_val("buy_value")
+            sell_val_raw = cell_val("sell_value")
+            expense_raw = cell_val("expenses")
+
+            buy_value, bv_err = validate_positive_number(buy_val_raw, "Buy Value")
+            if bv_err:
+                raise ValueError(bv_err)
+
+            sell_value, sv_err = validate_positive_number(sell_val_raw, "Sell Value")
+            if sv_err:
+                raise ValueError(sv_err)
+
+            expenses, exp_err = validate_expense(expense_raw)
+            if exp_err:
+                raise ValueError(exp_err)
+
+            raw_asset = cell_val("asset_type") or "equity"
+            asset_type, _ = validate_asset_type(str(raw_asset))
+
+            from calculator.engine import calculate_gain
+            result = calculate_gain(
+                buy_date=buy_date,
+                sell_date=sell_date,
+                buy_value=buy_value,
+                sell_value=sell_value,
+                expenses=expenses,
+                asset_type=asset_type,
+            )
+            results.append(result)
+
+        except Exception as exc:
+            errors.append({"row": row_idx, "message": str(exc)})
+
+    return results, errors
 
 _HEADER_FILL = PatternFill(start_color="1F4E79", end_color="1F4E79", fill_type="solid")
 _HEADER_FONT = Font(name="Calibri", bold=True, color="FFFFFF", size=11)
@@ -287,7 +409,7 @@ def export_results_to_excel(
     ]
     _apply_header(ws_txn, txn_headers)
 
-    from calculator.engine import format_inr, format_holding_period
+    from calculator.engine import format_inr
 
     for row_num, r in enumerate(results, start=1):
         col_values = [

@@ -1,20 +1,20 @@
 """
 bulk_upload_tab.py
 ------------------
-Tab 2 — Excel Bulk Upload.
+Tab 2 — Bulk Upload (Excel / CSV).
 
-Allows the user to upload a .xlsx file from any Indian trading platform,
+Allows the user to upload a .xlsx or .csv file from any Indian trading platform,
 processes all rows, and displays results in a scrollable Treeview table.
 Provides export-to-Excel and error-log viewing.
 """
 
 import os
 import tkinter as tk
-from tkinter import ttk, messagebox, filedialog
-from typing import List, Dict, Any
+from tkinter import filedialog, messagebox, ttk
+from typing import Any, Dict, List
 
 from calculator.engine import GainResult, format_inr
-from calculator.excel_handler import read_excel, export_results_to_excel
+from calculator.excel_handler import export_results_to_excel, read_excel
 
 
 class BulkUploadTab(ttk.Frame):
@@ -63,7 +63,7 @@ class BulkUploadTab(ttk.Frame):
 
         ttk.Label(
             title_frame,
-            text="Bulk Upload — Excel Import",
+            text="Bulk Upload — Excel / CSV Import",
             font=("Segoe UI", 14, "bold"),
         ).pack(side="left")
 
@@ -71,12 +71,12 @@ class BulkUploadTab(ttk.Frame):
         btn_frame = ttk.Frame(title_frame)
         btn_frame.pack(side="right")
 
-        ttk.Button(btn_frame, text="📂  Upload Excel File", command=self._on_upload).pack(side="left", padx=4)
+        ttk.Button(btn_frame, text="📂  Upload File (xlsx / csv)", command=self._on_upload).pack(side="left", padx=4)
         ttk.Button(btn_frame, text="💾  Export to Excel",   command=self._on_export).pack(side="left", padx=4)
         ttk.Button(btn_frame, text="⚠  View Error Log",    command=self._on_view_errors).pack(side="left", padx=4)
 
         # ── Status bar ────────────────────────────────────────────────────
-        self._status_var = tk.StringVar(value="No file loaded. Click 'Upload Excel File' to begin.")
+        self._status_var = tk.StringVar(value="No file loaded. Click 'Upload File' to begin (.xlsx or .csv).")
         ttk.Label(
             outer,
             textvariable=self._status_var,
@@ -133,19 +133,44 @@ class BulkUploadTab(ttk.Frame):
     # ------------------------------------------------------------------
 
     def _on_upload(self) -> None:
-        """Open file dialog and process selected Excel file."""
+        """Open file dialog and process selected Excel or CSV file."""
         file_path = filedialog.askopenfilename(
-            title="Select Excel File",
-            filetypes=[("Excel files", "*.xlsx *.xls"), ("All files", "*.*")],
+            title="Select Excel or CSV File",
+            filetypes=[
+                ("Supported files", "*.xlsx *.csv"),
+                ("Excel files", "*.xlsx"),
+                ("CSV files", "*.csv"),
+                ("All files", "*.*"),
+            ],
         )
         if not file_path:
+            return
+
+        # Reject unsupported formats with a clear message
+        ext = os.path.splitext(file_path)[1].lower()
+        if ext == ".xls":
+            messagebox.showerror(
+                "Unsupported Format",
+                "Legacy .xls files are not supported.\n"
+                "Please save your file as .xlsx (Excel Workbook) and try again.",
+            )
+            return
+        if ext not in (".xlsx", ".csv"):
+            messagebox.showerror(
+                "Unsupported Format",
+                f"Unsupported file type '{ext}'.\nPlease select a .xlsx or .csv file.",
+            )
             return
 
         self._status_var.set(f"Loading: {os.path.basename(file_path)} …")
         self.update_idletasks()
 
         try:
-            results, errors = read_excel(file_path)
+            if ext == ".csv":
+                from calculator.excel_handler import read_csv
+                results, errors = read_csv(file_path)
+            else:
+                results, errors = read_excel(file_path)
         except FileNotFoundError as exc:
             messagebox.showerror("File Not Found", str(exc))
             self._status_var.set("Failed to load file.")
@@ -159,10 +184,16 @@ class BulkUploadTab(ttk.Frame):
             self._status_var.set("Failed to load file.")
             return
 
+        # Replace previous bulk-upload results in the shared store so that
+        # uploading a file multiple times does not cause duplicates.
+        for old in self._bulk_results:
+            if old in self._results_store:
+                self._results_store.remove(old)
+
         self._bulk_results = results
         self._errors = errors
 
-        # Extend the shared store
+        # Extend the shared store with the new results
         self._results_store.extend(results)
 
         self._populate_table(results)
