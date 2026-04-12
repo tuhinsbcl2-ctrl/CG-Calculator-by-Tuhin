@@ -13,8 +13,6 @@ Public API
 
 from dataclasses import dataclass, field
 from datetime import date
-from typing import Optional
-
 
 # ---------------------------------------------------------------------------
 # Result data-class
@@ -52,8 +50,20 @@ class GainResult:
 # ---------------------------------------------------------------------------
 
 def _months_between(start: date, end: date) -> int:
-    """Return the whole number of calendar months between two dates."""
-    return (end.year - start.year) * 12 + (end.month - start.month)
+    """Return the whole number of complete calendar months between two dates.
+
+    Day-aware: if the end day is before the start day the month has not fully
+    elapsed, so we subtract one month from the raw year/month difference.
+
+    Examples:
+        buy 15-Jan-2023, sell 10-Jan-2024 → 11 (< 12 months, correctly STCG)
+        buy 01-Jan-2023, sell 01-Jan-2024 → 12 (exactly 12 months)
+        buy 01-Jan-2023, sell 15-Jan-2024 → 12 (12 full months elapsed)
+    """
+    months = (end.year - start.year) * 12 + (end.month - start.month)
+    if end.day < start.day:
+        months -= 1
+    return months
 
 
 def _classify_gain(holding_months: int, asset_type: str) -> str:

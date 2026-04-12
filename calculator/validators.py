@@ -6,7 +6,7 @@ All functions return (is_valid: bool, error_message: str) tuples.
 """
 
 import re
-from datetime import datetime, date
+from datetime import date, datetime
 from typing import Optional, Tuple, Union
 
 from dateutil import parser as dateutil_parser

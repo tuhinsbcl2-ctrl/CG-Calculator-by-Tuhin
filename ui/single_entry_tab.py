@@ -9,12 +9,16 @@ can aggregate them.
 """
 
 import tkinter as tk
-from tkinter import ttk, messagebox
-from datetime import date
+from tkinter import messagebox, ttk
 from typing import List
 
-from calculator.engine import calculate_gain, format_inr, format_holding_period, GainResult
-from calculator.validators import parse_date, validate_positive_number, validate_expense, validate_asset_type
+from calculator.engine import GainResult, calculate_gain, format_inr
+from calculator.validators import (
+    parse_date,
+    validate_asset_type,
+    validate_expense,
+    validate_positive_number,
+)
 
 
 class SingleEntryTab(ttk.Frame):

@@ -10,8 +10,8 @@ from tkinter import ttk
 from typing import List
 
 from calculator.engine import GainResult
-from ui.single_entry_tab import SingleEntryTab
 from ui.bulk_upload_tab import BulkUploadTab
+from ui.single_entry_tab import SingleEntryTab
 from ui.summary_tab import SummaryTab
 
 

@@ -10,12 +10,12 @@ Aggregates results from Single Entry and Bulk Upload tabs and shows:
 """
 
 import tkinter as tk
-from tkinter import ttk, messagebox, filedialog
+from tkinter import filedialog, messagebox, ttk
 from typing import List
 
 from calculator.engine import GainResult, aggregate_results, format_inr
-from calculator.tax_rates import FY_LIST, calculate_tax
 from calculator.excel_handler import export_results_to_excel
+from calculator.tax_rates import FY_LIST, calculate_tax
 
 
 class SummaryTab(ttk.Frame):
@@ -58,6 +58,7 @@ class SummaryTab(ttk.Frame):
 
         ttk.Button(btn_frame, text="🔄  Refresh Summary", command=self.refresh).pack(side="left", padx=4)
         ttk.Button(btn_frame, text="💾  Export to Excel",  command=self._on_export).pack(side="left", padx=4)
+        ttk.Button(btn_frame, text="🗑  Clear All Results", command=self._on_clear).pack(side="left", padx=4)
 
         # ── Gain Summary panel ───────────────────────────────────────────
         summary_frame = ttk.LabelFrame(outer, text="Capital Gain Summary", padding=14)
@@ -193,7 +194,8 @@ class SummaryTab(ttk.Frame):
 
         # --- Tax calculation ---
         fy = self._fy_var.get()
-        asset_type = self._tax_asset_var.get()
+        # asset_type from selector is available for future use; tax is currently
+        # calculated per-type (equity and other) separately.
 
         # For simplicity, calculate tax separately for equity and other gains
         # then combine. This handles mixed portfolios correctly.
@@ -232,6 +234,24 @@ class SummaryTab(ttk.Frame):
         for var in (self._txn_var, self._profit_var, self._loss_var):
             var.set("0")
         self._net_label.config(foreground="black")
+
+    # ------------------------------------------------------------------
+    # Clear
+    # ------------------------------------------------------------------
+
+    def _on_clear(self) -> None:
+        """Clear all results from the shared store and reset the display."""
+        if not self._results_store:
+            messagebox.showinfo("Clear Results", "There are no results to clear.")
+            return
+        confirmed = messagebox.askyesno(
+            "Clear All Results",
+            "This will remove all transactions from the shared results store.\n"
+            "This cannot be undone. Continue?",
+        )
+        if confirmed:
+            self._results_store.clear()
+            self._reset_display()
 
     # ------------------------------------------------------------------
     # Export
